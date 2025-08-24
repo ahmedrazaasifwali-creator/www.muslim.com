@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prayer Times • Qibla • Hijri Calendar</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #111827;
+    --muted: #94a3b8;
+    --text: #e5e7eb;
+    --accent: #22c55e;
+    --danger: #ef4444;
+    --ring: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial;
+    background: radial-gradient(1200px 800px at 10% -10%, #1e293b, var(--bg));
+    color: var(--text);
+  }
+  .wrap { max-width: 1100px; margin: 24px auto; padding: 16px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 840px) { .grid { grid-template-columns: 1.2fr 1fr; } }
+
+  .card {
+    background: linear-gradient(180deg, #111827 0%, #0b1221 100%);
+    border: 1px solid #1f2937; border-radius: 16px; padding: 18px; box-shadow: 0 6px 20px rgba(0,0,0,.35);
+  }
+  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: .3px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .pill {
+    padding: 6px 10px; border-radius: 999px; background: #0b1221; border: 1px solid var(--ring);
+    font-size: 12px; color: #cbd5e1;
+  }
+  button, .btn {
+    background: #0b1221; border: 1px solid var(--ring); color: var(--text);
+    border-radius: 10px; padding: 10px 14px; cursor: pointer; font-weight: 600;
+  }
+  button:hover { border-color: #42526b; }
+  .primary { background: #0f1b2f; border-color: #1f3a5f; }
+  .success { border-color: rgba(34,197,94,.4); }
+  .danger  { border-color: rgba(239,68,68,.4); color: #fee2e2; }
+
+  table { width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 12px; border: 1px solid #1f2937; }
+  th, td { padding: 11px 12px; text-align: left; }
+  thead th { background: #0b1221; color: #cbd5e1; font-weight: 700; border-bottom: 1px solid #1f2937; }
+  tbody tr { border-top: 1px solid #1f2937; }
+  tbody tr:hover { background: rgba(148, 163, 184, .07); }
+  .tag { font-size: 12px; color: var(--muted); }
+
+  .countdown {
+    display: grid; grid-template-columns: repeat(4, minmax(70px, 1fr)); gap: 10px; margin-top: 12px;
+  }
+  .cd {
+    text-align: center; background: #0b1221; border: 1px solid #1f2937; padding: 10px; border-radius: 12px;
+  }
+  .cd b { display: block; font-size: 22px; }
+
+  .compass {
+    position: relative; aspect-ratio: 1/1; width: 100%; max-width: 320px; margin: 8px auto 0;
+    border-radius: 999px; border: 2px solid #1f2937; background: conic-gradient(from 0deg, #0f172a, #0b1221 50%, #0f172a);
+    box-shadow: inset 0 0 40px rgba(0,0,0,.35);
+  }
+  .compass .rose {
+    position: absolute; inset: 12px; border-radius: 50%; border: 1px dashed #233147;
+  }
+  .compass .arrow {
+    --angle: 0deg;
+    position: absolute; left: 50%; top: 50%; width: 6px; height: 42%;
+    transform-origin: 50% 95%; transform: translate(-50%, -95%) rotate(var(--angle));
+    background: linear-gradient(180deg, var(--accent), #16a34a);
+    border-radius: 999px;
+    box-shadow: 0 0 12px rgba(34,197,94,.6);
+  }
+  .compass .dot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 12px; height: 12px; background: #94a3b8; border-radius: 50%; }
+  .north {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-weight: 700; color: #cbd5e1; font-size: 12px;
+  }
+  .foot { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .small { font-size: 12px; color: #cbd5e1; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Prayer Times, Qibla & Hijri</h1>
+      <div class="sub" id="locationLine">Detecting your location…</div>
+      <div class="row">
+        <span class="pill" id="gregDate">—</span>
+        <span class="pill" id="hijriDate">—</span>
+        <span class="pill" id="tzPill">—</span>
+        <button id="enableAlerts" class="btn success">Enable Adhan Alerts</button>
+        <button id="testAdhan" class="btn">Test Play Adhan</button>
+        <button id="stopAdhan" class="btn danger">Stop</button>
+        <audio id="adhanAudio" preload="auto"
+          src="https://cdn.islamic.network/audio/adhan/adhan_makkah.mp3"></audio>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2 style="margin:0 0 8px;">Today's Prayer Times</h2>
+        <div class="tag">Method: Muslim World League (can be adjusted in code)</div>
+        <table id="timesTable">
+          <thead><tr><th>Prayer</th><th>Time</th></tr></thead>
+          <tbody></tbody>
+        </table>
+
+        <h3 style="margin:14px 0 4px;">Next Prayer</h3>
+        <div class="row">
+          <div class="pill">Name: <b id="nextName">—</b></div>
+          <div class="pill">At: <b id="nextAt">—</b></div>
+        </div>
+        <div class="countdown" id="countdown">
+          <div class="cd"><b id="dd">0</b><span>Days</span></div>
+          <div class="cd"><b id="hh">0</b><span>Hours</span></div>
+          <div class="cd"><b id="mm">0</b><span>Minutes</span></div>
+          <div class="cd"><b id="ss">0</b><span>Seconds</span></div>
+        </div>
+        <div class="foot">Tip: Keep this tab open if you want the Azaan to auto-play at the next prayer time. Browser sound policies require a click first (use “Enable Adhan Alerts”).</div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 8px;">Qibla Direction</h2>
+        <div class="tag">Arrow points to the bearing from your location towards the Kaaba (0° = North).</div>
+        <div class="compass" aria-label="Qibla compass">
+          <div class="north">N</div>
+          <div class="rose"></div>
+          <div class="arrow" id="qiblaArrow"></div>
+          <div class="dot"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <span class="pill">Bearing to Qibla: <b id="qiblaDeg">—</b>°</span>
+          <span class="pill">Device heading: <b id="headingDeg">—</b>°</span>
+        </div>
+        <div class="foot small">If your phone allows motion/heading access, the compass will align live. Otherwise, use the bearing degrees with a normal compass app.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0">Notes</h2>
+      <ul>
+        <li>Times & Hijri date via <code>api.aladhan.com</code>. Qibla bearing via the same API.</li>
+        <li>You can change the calculation method by editing <code>METHOD</code> in the script (e.g., 2 = ISNA, 3 = MWL, etc.).</li>
+        <li>Azan file: public Makkah Adhan MP3. Replace the <code>src</code> with any preferred file/URL.</li>
+      </ul>
+    </div>
+  </div>
+
+<script>
+(async function () {
+  const METHOD = 3; // 3 = Muslim World League (change if needed)
+  const enableBtn = document.getElementById('enableAlerts');
+  const testBtn = document.getElementById('testAdhan');
+  const stopBtn = document.getElementById('stopAdhan');
+  const audio = document.getElementById('adhanAudio');
+
+  let geo = null;
+  let timings = null;
+  let qiblaDeg = null;
+  let nextPrayer = null;
+  let alertEnabled = false;
+  let nextTimer = null;
+
+  const el = (id) => document.getElementById(id);
+  const locationLine = el('locationLine');
+  const tzPill = el('tzPill');
+
+  function fmt(n){ return n.toString().padStart(2, '0'); }
+  function now() { return new Date(); }
+
+  function parseTimeToDate(hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d;
+  }
+
+  function listPrayersFromTimings(t) {
+    // Order used for daily flow
+    const keys = ['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'];
+    return keys.filter(k => t[k]).map(k => ({ name: k, time: t[k] }));
+  }
+
+  function computeNextPrayer(prayers) {
+    const n = now();
+    for (const p of prayers) {
+      const dt = parseTimeToDate(p.time);
+      if (dt.getTime() > n.getTime()) return { ...p, date: dt };
+    }
+    // otherwise tomorrow's Fajr
+    const first = prayers.find(p => p.name === 'Fajr') || prayers[0];
+    const dt = parseTimeToDate(first.time);
+    dt.setDate(dt.getDate() + 1);
+    return { ...first, date: dt };
+  }
+
+  function updateCountdown(target) {
+    const t = target.getTime() - now().getTime();
+    const s = Math.max(0, Math.floor(t / 1000));
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    el('dd').textContent = d;
+    el('hh').textContent = fmt(h);
+    el('mm').textContent = fmt(m);
+    el('ss').textContent = fmt(sec);
+  }
+
+  function scheduleAdhan(atDate) {
+    if (nextTimer) clearTimeout(nextTimer);
+    const ms = atDate.getTime() - now().getTime();
+    if (ms <= 0) return;
+    nextTimer = setTimeout(async () => {
+      try {
+        await audio.play();
+      } catch (e) {
+        console.warn('Autoplay blocked until user interacts again.', e);
+      }
+      // Recompute for the following prayer after playing
+      if (timings) setNextPrayerUI();
+    }, ms);
+  }
+
+  function setNextPrayerUI() {
+    const prayers = listPrayersFromTimings(timings);
+    nextPrayer = computeNextPrayer(prayers);
+    el('nextName').textContent = nextPrayer.name;
+    el('nextAt').textContent = nextPrayer.time;
+    if (alertEnabled) scheduleAdhan(nextPrayer.date);
+  }
+
+  async function getJSON(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP '+res.status);
+    return res.json();
+  }
+
+  function fillTable(t) {
+    const tbody = document.querySelector('#timesTable tbody');
+    tbody.innerHTML = '';
+    const order = listPrayersFromTimings(t);
+    for (const row of order) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${row.name}</td><td>${row.time}</td>`;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function setDatesUI(hijri, greg, tz) {
+    el('hijriDate').textContent = `Hijri: ${hijri.day} ${hijri.month.en} ${hijri.year}`;
+    el('gregDate').textContent = `Gregorian: ${greg.readable}`;
+    tzPill.textContent = `Timezone: ${tz}`;
+  }
+
+  function setQiblaUI(deg) {
+    qiblaDeg = Math.round((deg + 360) % 360);
+    el('qiblaDeg').textContent = qiblaDeg;
+    document.getElementById('qiblaArrow').style.setProperty('--angle', qiblaDeg + 'deg');
+  }
+
+  function initHeadingSensor() {
+    const headingEl = el('headingDeg');
+
+    function updateFromEvent(alpha, absolute) {
+      // alpha is degrees clockwise from device top to magnetic/true north depending on browser
+      if (typeof alpha !== 'number') return;
+      let head = Math.round((360 - alpha) % 360); // convert to 0° = North, clockwise
+      headingEl.textContent = head;
+      // If you want the arrow to always point relative to your current heading,
+      // uncomment next line to rotate arrow by (qibla - heading)
+      // document.getElementById('qiblaArrow').style.setProperty('--angle', ((qiblaDeg - head)+360)%360 + 'deg');
+    }
+
+    if ('AbsoluteOrientationSensor' in window || 'RelativeOrientationSensor' in window) {
+      // Some browsers support generic sensors; for simplicity we try deviceorientation first
+    }
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      // iOS
+      const ask = async () => {
+        try {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm === 'granted') {
+            window.addEventListener('deviceorientation', (e) => updateFromEvent(e.alpha, e.absolute), true);
+          }
+        } catch (e) { /* ignore */ }
+      };
+      // trigger on first user click
+      document.body.addEventListener('click', ask, { once: true });
+    } else if (window.DeviceOrientationEvent) {
+      window.addEventListener('deviceorientation', (e) => updateFromEvent(e.alpha, e.absolute), true);
+    } else {
+      headingEl.textContent = '—';
+    }
+  }
+
+  // Buttons
+  enableBtn.addEventListener('click', async () => {
+    try {
+      await audio.play(); // Prime audio with a user gesture
+      audio.pause(); audio.currentTime = 0;
+      alertEnabled = true;
+      enableBtn.textContent = 'Adhan Alerts Enabled';
+      enableBtn.disabled = true;
+      if (nextPrayer) scheduleAdhan(nextPrayer.date);
+    } catch (e) {
+      alertEnabled = false;
+      enableBtn.textContent = 'Enable Adhan Alerts (click again)';
+    }
+  });
+  testBtn.addEventListener('click', () => { audio.currentTime = 0; audio.play(); });
+  stopBtn.addEventListener('click', () => audio.pause());
+
+  // Main flow
+  try {
+    // 1) Geolocate
+    geo = await new Promise((resolve, reject) => {
+      if (!navigator.geolocation) return reject(new Error('Geolocation not supported'));
+      navigator.geolocation.getCurrentPosition(
+        pos => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+        err => reject(err),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 }
+      );
+    });
+    locationLine.textContent = `Your location: ${geo.lat.toFixed(4)}, ${geo.lon.toFixed(4)}`;
+  } catch (e) {
+    // Fallback: Karachi (if permission denied)
+    geo = { lat: 24.8607, lon: 67.0011 };
+    locationLine.textContent = 'Using default location: Karachi (enable location for precise times)';
+  }
+
+  // 2) Fetch prayer times (today) + hijri
+  const pURL = `https://api.aladhan.com/v1/timings?latitude=${geo.lat}&longitude=${geo.lon}&method=${METHOD}`;
+  const pData = await getJSON(pURL);
+  const data = pData.data;
+  timings = data.timings;
+  fillTable(timings);
+  setDatesUI(data.date.hijri, data.date.gregorian, data.meta.timezone);
+  setNextPrayerUI();
+  setInterval(() => updateCountdown(nextPrayer?.date || now()), 1000);
+
+  // 3) Fetch Qibla bearing
+  const qURL = `https://api.aladhan.com/v1/qibla/${geo.lat}/${geo.lon}`;
+  const qData = await getJSON(qURL);
+  setQiblaUI(qData.data.direction);
+
+  // 4) Heading sensor for live compass
+  initHeadingSensor();
+
+}());
+</script>
+</body>
+</html>
